@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { searchRestaurantsByCategory, selectRestaurant, searchRestaurants, updateCategory, updateKeyword } from "../store/restaurantSearchSlice";
+import { searchRestaurantsByCategory, selectRestaurant, searchRestaurants, updateBoundingBox, updateCategory, updateKeyword } from "../store/restaurantSearchSlice";
 import SidebarHeader from "./sidebar/SidebarHeader";
 import SidebarSearchArea from "./sidebar/SidebarSearchArea";
 import RestaurantList from "./sidebar/RestaurantList";
@@ -11,7 +11,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
     const [keyword, setKeyword] = useState("");
     const [category, setCategory] = useState("");
 
-    const { pageInfo, restaurants } = useSelector((state) => state.restaurant);
+    const { pageInfo, restaurants, boundingBox } = useSelector((state) => state.restaurant);
     const loading = useSelector((state) => {
         const restaurantState = state.restaurant;
         return restaurantState.loading[searchRestaurants.typePrefix] || restaurantState.loading[searchRestaurantsByCategory.typePrefix];
@@ -23,6 +23,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
 
     const handleSearch = () => {
         dispatch(updateKeyword(keyword));
+        dispatch(updateBoundingBox(null));
         if (keyword.length == 0 && category.length > 0) {
             dispatch(
                 searchRestaurantsByCategory({
@@ -55,6 +56,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
         setCategory(category);
 
         dispatch(updateCategory(category));
+        dispatch(updateBoundingBox(null));
         dispatch(searchRestaurantsByCategory({ page: 1, size: 10, category }));
         setKeyword("");
         dispatch(updateKeyword(""));
@@ -67,12 +69,12 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
     };
 
     const handlePageChange = (newPage) => {
-        if (keyword.length == 0 && category.length > 0) {
+        if (!boundingBox && keyword.length == 0 && category.length > 0) {
             dispatch(
                 searchRestaurantsByCategory({
                     page: newPage,
                     size: 10,
-                    category: category,
+                    category,
                 }),
             );
         } else {
@@ -82,6 +84,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
                     size: 10,
                     keyword,
                     category,
+                    boundingBox,
                 }),
             );
         }

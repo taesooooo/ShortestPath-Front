@@ -33,6 +33,7 @@ const restaurantSearchSlice = createSlice({
         searchAddress: "",
         keyword: "",
         category: "",
+        boundingBox: null,
         pageInfo: {
             totalElements: 0,
             totalPages: 0,
@@ -54,9 +55,13 @@ const restaurantSearchSlice = createSlice({
         updateCategory: (state, action) => {
             state.category = action.payload;
         },
+        updateBoundingBox: (state, action) => {
+            state.boundingBox = action.payload;
+        },
         clearRestaurants: (state) => {
             state.restaurants = [];
             state.searchAddress = "";
+            state.boundingBox = null;
             state.selectedRestaurant = null;
         },
         selectRestaurant: (state, action) => {
@@ -65,7 +70,7 @@ const restaurantSearchSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
-            .addCase(searchRestaurants.pending, (state, action) => {
+            .addCase(searchRestaurants.pending, (state) => {
                 state.loading[searchRestaurants.typePrefix] = true;
                 state.error = null;
             })
@@ -79,7 +84,7 @@ const restaurantSearchSlice = createSlice({
                 state.restaurants = [];
                 state.error = action.error.message;
             })
-            .addCase(searchRestaurantsByCategory.pending, (state, action) => {
+            .addCase(searchRestaurantsByCategory.pending, (state) => {
                 state.loading[searchRestaurantsByCategory.typePrefix] = true;
                 state.error = null;
             })
@@ -96,5 +101,5 @@ const restaurantSearchSlice = createSlice({
     },
 });
 
-export const { setSearchAddress, updateKeyword, updateCategory, clearRestaurants, selectRestaurant } = restaurantSearchSlice.actions;
+export const { setSearchAddress, updateKeyword, updateCategory, updateBoundingBox, clearRestaurants, selectRestaurant } = restaurantSearchSlice.actions;
 export default restaurantSearchSlice.reducer;

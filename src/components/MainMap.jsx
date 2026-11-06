@@ -22,7 +22,7 @@ import { LineString, MultiLineString, Point } from "ol/geom";
 import { useDispatch, useSelector } from "react-redux";
 import { findRoute, selectRoute, traceRoute } from "../store/routeSearchSlice";
 import Stroke from "ol/style/Stroke";
-import { searchRestaurants } from "../store/restaurantSearchSlice";
+import { searchRestaurants, updateBoundingBox } from "../store/restaurantSearchSlice";
 import FoodOverlay from "./map/FoodOverlay";
 
 const isValidCoordinate = (coordinate) => Number.isFinite(coordinate?.longitude) && Number.isFinite(coordinate?.latitude);
@@ -807,6 +807,7 @@ const MainMap = () => {
         const extent = view.calculateExtent(map.getSize());
         const bbox = transformExtent(extent, "EPSG:3857", "EPSG:4326");
 
+        dispatch(updateBoundingBox(bbox));
         dispatch(
             searchRestaurants({
                 page: 1,
