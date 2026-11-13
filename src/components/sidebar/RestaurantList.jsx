@@ -40,7 +40,7 @@ const RestaurantList = ({ restaurants, keyword, loading, onRestaurantClick }) =>
                 </div>
             ) : !keyword && !loading ? (
                 <div className="p-6 text-center text-gray-500">
-                    <p>주소를 입력하고 검색해주세요.</p>
+                    <p>현재 지도 영역에 음식점이 없습니다.</p>
                 </div>
             ) : loading ? (
                 <div className="p-6 text-center text-gray-500">

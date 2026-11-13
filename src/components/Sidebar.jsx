@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { searchRestaurantsByCategory, selectRestaurant, searchRestaurants, updateBoundingBox, updateCategory, updateKeyword } from "../store/restaurantSearchSlice";
+import { searchRestaurantsByCategory, selectRestaurant, searchRestaurants, updateCategory, updateKeyword } from "../store/restaurantSearchSlice";
 import SidebarHeader from "./sidebar/SidebarHeader";
 import SidebarSearchArea from "./sidebar/SidebarSearchArea";
 import RestaurantList from "./sidebar/RestaurantList";
@@ -23,8 +23,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
 
     const handleSearch = () => {
         dispatch(updateKeyword(keyword));
-        dispatch(updateBoundingBox(null));
-        if (keyword.length == 0 && category.length > 0) {
+        if (!boundingBox && keyword.length == 0 && category.length > 0) {
             dispatch(
                 searchRestaurantsByCategory({
                     page: 1,
@@ -39,6 +38,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
                     size: 10,
                     keyword,
                     category,
+                    boundingBox,
                 }),
             );
         }
@@ -56,10 +56,14 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
         setCategory(category);
 
         dispatch(updateCategory(category));
-        dispatch(updateBoundingBox(null));
-        dispatch(searchRestaurantsByCategory({ page: 1, size: 10, category }));
         setKeyword("");
         dispatch(updateKeyword(""));
+
+        if (boundingBox) {
+            dispatch(searchRestaurants({ page: 1, size: 10, keyword: "", category, boundingBox }));
+        } else {
+            dispatch(searchRestaurantsByCategory({ page: 1, size: 10, category }));
+        }
     };
 
     const handleKeyPress = (e) => {

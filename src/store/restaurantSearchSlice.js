@@ -42,6 +42,7 @@ const restaurantSearchSlice = createSlice({
         },
         restaurants: [],
         selectedRestaurant: null,
+        activeSearchRequestId: null,
         loading: {},
         error: null,
     },
@@ -70,17 +71,24 @@ const restaurantSearchSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
-            .addCase(searchRestaurants.pending, (state) => {
+            .addCase(searchRestaurants.pending, (state, action) => {
                 state.loading[searchRestaurants.typePrefix] = true;
+                state.activeSearchRequestId = action.meta.requestId;
                 state.error = null;
             })
             .addCase(searchRestaurants.fulfilled, (state, action) => {
+                if (state.activeSearchRequestId !== action.meta.requestId) return;
+
                 state.loading[searchRestaurants.typePrefix] = false;
+                state.activeSearchRequestId = null;
                 state.pageInfo = getPageInfo(action.payload);
                 state.restaurants = action.payload.content;
             })
             .addCase(searchRestaurants.rejected, (state, action) => {
+                if (state.activeSearchRequestId !== action.meta.requestId) return;
+
                 state.loading[searchRestaurants.typePrefix] = false;
+                state.activeSearchRequestId = null;
                 state.restaurants = [];
                 state.error = action.error.message;
             })

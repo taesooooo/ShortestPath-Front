@@ -26,6 +26,10 @@ import { searchRestaurants, updateBoundingBox } from "../store/restaurantSearchS
 import FoodOverlay from "./map/FoodOverlay";
 import RouteLoadingOverlay from "./map/RouteLoadingOverlay";
 
+const SEOUL_CENTER = [126.978, 37.5665];
+const INITIAL_MAP_ZOOM = 14;
+const RESTAURANT_SEARCH_DEBOUNCE_MS = 350;
+
 const isValidCoordinate = (coordinate) => Number.isFinite(coordinate?.longitude) && Number.isFinite(coordinate?.latitude);
 
 const toMapCoordinate = (coordinate) => fromLonLat([coordinate.longitude, coordinate.latitude]);
@@ -363,6 +367,32 @@ const createHoveredRouteStepFeature = (routeStep) => {
     return feature;
 };
 
+const getMapBoundingBox = (map) => {
+    const size = map?.getSize();
+
+    if (!size?.every((value) => Number.isFinite(value) && value > 0)) return null;
+
+    const extent = map.getView().calculateExtent(size);
+    return transformExtent(extent, "EPSG:3857", "EPSG:4326");
+};
+
+const searchRestaurantsInMap = (map, dispatch, searchParams) => {
+    const boundingBox = getMapBoundingBox(map);
+
+    if (!boundingBox) return;
+
+    dispatch(updateBoundingBox(boundingBox));
+    dispatch(
+        searchRestaurants({
+            page: 1,
+            size: 10,
+            keyword: searchParams.keyword,
+            category: searchParams.category,
+            boundingBox,
+        }),
+    );
+};
+
 const MainMap = () => {
     proj4.defs("EPSG:5174", "+proj=tmerc +lat_0=38 +lon_0=127.0028902777778 +k=1 +x_0=200000 +y_0=500000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43");
 
@@ -384,6 +414,8 @@ const MainMap = () => {
     const hoveredRouteStepSourceRef = useRef(null);
     const hoveredRouteStepLayerRef = useRef(null);
     const storesSourceRef = useRef(null);
+    const restaurantSearchTimerRef = useRef(null);
+    const restaurantSearchParamsRef = useRef({ keyword: "", category: "" });
 
     const [overlayVisibleInfo, setOverlayVisibleInfo] = useState(null);
     const overlayElementRef = useRef(null);
@@ -400,6 +432,10 @@ const MainMap = () => {
         category: state.restaurant.category,
     }));
     const dispatch = useDispatch();
+
+    useEffect(() => {
+        restaurantSearchParamsRef.current = { keyword, category };
+    }, [keyword, category]);
 
     useEffect(() => {
         // 경로를 그릴 레이어 초기화
@@ -458,8 +494,8 @@ const MainMap = () => {
                 hoveredRouteStepLayerRef.current,
             ],
             view: new View({
-                center: fromLonLat([127.0, 37.5]),
-                zoom: 7,
+                center: fromLonLat(SEOUL_CENTER),
+                zoom: INITIAL_MAP_ZOOM,
             }),
             controls: [],
         });
@@ -472,6 +508,14 @@ const MainMap = () => {
         const keys = [];
 
         keys.push(map.getView().on("change:resolution", updateZoomLevel));
+        keys.push(
+            map.on("moveend", () => {
+                clearTimeout(restaurantSearchTimerRef.current);
+                restaurantSearchTimerRef.current = setTimeout(() => {
+                    searchRestaurantsInMap(map, dispatch, restaurantSearchParamsRef.current);
+                }, RESTAURANT_SEARCH_DEBOUNCE_MS);
+            }),
+        );
         keys.push(
             map.on("contextmenu", (e) => {
                 e.preventDefault();
@@ -527,9 +571,12 @@ const MainMap = () => {
         });
 
         mapRef.current = map;
+        map.updateSize();
+        searchRestaurantsInMap(map, dispatch, restaurantSearchParamsRef.current);
 
         // 클린 업
         return () => {
+            clearTimeout(restaurantSearchTimerRef.current);
             map.setTarget(null);
             keys.forEach((key) => unByKey(key));
         };
@@ -803,21 +850,7 @@ const MainMap = () => {
     };
 
     const handleSearchRestaurants = () => {
-        const map = mapRef.current;
-        const view = map.getView();
-        const extent = view.calculateExtent(map.getSize());
-        const bbox = transformExtent(extent, "EPSG:3857", "EPSG:4326");
-
-        dispatch(updateBoundingBox(bbox));
-        dispatch(
-            searchRestaurants({
-                page: 1,
-                size: 10,
-                keyword,
-                category,
-                boundingBox: bbox,
-            }),
-        );
+        searchRestaurantsInMap(mapRef.current, dispatch, { keyword, category });
     };
 
     // 음식점 검색 후 마커 표시
@@ -867,12 +900,6 @@ const MainMap = () => {
                 }),
             );
         }
-
-        const extent = storesSourceRef.current.getExtent();
-        mapRef.current.getView().fit(extent, {
-            padding: [100, 100, 100, 100],
-            duration: 500,
-        });
     }, [foodStoresState]);
 
     // 음식점 선택 시 맵 이동
