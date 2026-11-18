@@ -6,14 +6,14 @@ const Zoom = (props) => {
 
     return (
         <div className="flex flex-row items-center h-full">
-            <div className="flex flex-rodw ml-3 mr-3">
-                <div id="zoom-out" onClick={onZoomOut} className="rounded-md text-white bg-gray-200 hover:bg-gray-400 shadow-md">
-                    <LuMinus className="w-6 h-6" />
-                </div>
-                <span className="ml-4 mr-4 text-black">{zoomLevel}</span>
-                <div id="zoom-in" onClick={onZoomIn} className="rounded-md text-white bg-gray-200 hover:bg-gray-400 shadow-md">
-                    <LuPlus className="w-6 h-6" />
-                </div>
+            <div className="flex items-center gap-2">
+                <button type="button" id="zoom-out" aria-label="축소" onClick={onZoomOut} className="rounded-md bg-slate-100 p-1 text-slate-800 hover:bg-slate-200">
+                    <LuMinus className="h-5 w-5" />
+                </button>
+                <span className="min-w-5 text-center text-sm font-semibold text-slate-700">{zoomLevel}</span>
+                <button type="button" id="zoom-in" aria-label="확대" onClick={onZoomIn} className="rounded-md bg-slate-100 p-1 text-slate-800 hover:bg-slate-200">
+                    <LuPlus className="h-5 w-5" />
+                </button>
             </div>
         </div>
     );

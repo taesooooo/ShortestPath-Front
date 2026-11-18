@@ -22,13 +22,15 @@ import { LineString, MultiLineString, Point } from "ol/geom";
 import { useDispatch, useSelector } from "react-redux";
 import { findRoute, selectRoute, traceRoute } from "../store/routeSearchSlice";
 import Stroke from "ol/style/Stroke";
-import { searchRestaurants, updateBoundingBox } from "../store/restaurantSearchSlice";
+import { searchRestaurants, selectRestaurant, updateBoundingBox } from "../store/restaurantSearchSlice";
 import FoodOverlay from "./map/FoodOverlay";
 import RouteLoadingOverlay from "./map/RouteLoadingOverlay";
+import { RESTAURANT_PAGE_SIZE } from "../constants/restaurant";
 
 const SEOUL_CENTER = [126.978, 37.5665];
-const INITIAL_MAP_ZOOM = 14;
+const INITIAL_MAP_ZOOM = 16;
 const RESTAURANT_SEARCH_DEBOUNCE_MS = 350;
+const PIN_SCALE = 0.88;
 
 const isValidCoordinate = (coordinate) => Number.isFinite(coordinate?.longitude) && Number.isFinite(coordinate?.latitude);
 
@@ -253,17 +255,18 @@ const getTraceLinesBySearchSide = (traceRoutes = []) => {
     );
 };
 
-const createLineFeature = (geometry, color, width = 3, properties = {}) => {
+const createLineFeature = (geometry, color, width = 3, properties = {}, outlined = false) => {
     const feature = new Feature({ geometry });
     Object.entries(properties).forEach(([key, value]) => feature.set(key, value));
-    feature.setStyle(
+    feature.setStyle([
+        ...(outlined ? [new Style({ stroke: new Stroke({ color: "rgba(255, 255, 255, 0.95)", width: width + 5 }) })] : []),
         new Style({
             stroke: new Stroke({
                 width,
                 color,
             }),
         }),
-    );
+    ]);
 
     return feature;
 };
@@ -271,9 +274,9 @@ const createLineFeature = (geometry, color, width = 3, properties = {}) => {
 const getRouteStepStyleConfig = (turnDirection) => {
     switch (turnDirection) {
         case "START":
-            return { color: "#16a34a", label: "S", radius: 8 };
+            return { color: "#1d4ed8", label: "S", radius: 10 };
         case "END":
-            return { color: "#dc2626", label: "E", radius: 8 };
+            return { color: "#b91c1c", label: "E", radius: 10 };
         case "LEFT":
             return { color: "#f59e0b", label: "L", radius: 7 };
         case "RIGHT":
@@ -326,7 +329,7 @@ const createRouteStepFeature = ({ coordinate, turnDirection, routeInfo, routeInd
                 fill: new Fill({ color }),
                 stroke: new Stroke({
                     color: "#ffffff",
-                    width: 2,
+                    width: 3,
                 }),
             }),
             text: label
@@ -385,7 +388,7 @@ const searchRestaurantsInMap = (map, dispatch, searchParams) => {
     dispatch(
         searchRestaurants({
             page: 1,
-            size: 10,
+            size: RESTAURANT_PAGE_SIZE,
             keyword: searchParams.keyword,
             category: searchParams.category,
             boundingBox,
@@ -399,11 +402,13 @@ const MainMap = () => {
     // 2. 오픈레이어스에 proj4 등록
     register(proj4);
 
+    const mapElementRef = useRef(null);
     const mapRef = useRef(null);
     const [zoomLevel, setZoomLevel] = useState(1);
     const [menuConfig, setMenuConfig] = useState({ isVisible: false, x: 0, y: 0 });
-    const [isMarkerCreating, setMarkerCreating] = useState(false);
+    const [markerPlacementType, setMarkerPlacementType] = useState(null);
     const markerLayerRef = useRef(null);
+    const markerPlacementCancelRef = useRef(null);
     const [startMarker, setStartMarker] = useState({ lat: null, lon: null });
     const [endMarker, setEndMarker] = useState({ lat: null, lon: null });
     const [isRouteTraceMode, setRouteTraceMode] = useState(false);
@@ -416,6 +421,8 @@ const MainMap = () => {
     const storesSourceRef = useRef(null);
     const restaurantSearchTimerRef = useRef(null);
     const restaurantSearchParamsRef = useRef({ keyword: "", category: "" });
+    const selectedRestaurantRef = useRef(null);
+    const restaurantSelectedFromPinRef = useRef(null);
 
     const [overlayVisibleInfo, setOverlayVisibleInfo] = useState(null);
     const overlayElementRef = useRef(null);
@@ -438,11 +445,31 @@ const MainMap = () => {
     }, [keyword, category]);
 
     useEffect(() => {
+        selectedRestaurantRef.current = selectedRestaurant;
+        if (selectedRestaurant) clearTimeout(restaurantSearchTimerRef.current);
+    }, [selectedRestaurant]);
+
+    useEffect(() => {
+        const target = mapElementRef.current;
+        if (target) target.style.cursor = markerPlacementType ? "crosshair" : "";
+    }, [markerPlacementType]);
+
+    useEffect(() => {
+        if (!markerPlacementType) return undefined;
+        const cancelOnEscape = (event) => {
+            if (event.key === "Escape") markerPlacementCancelRef.current?.();
+        };
+        window.addEventListener("keydown", cancelOnEscape);
+        return () => window.removeEventListener("keydown", cancelOnEscape);
+    }, [markerPlacementType]);
+
+    useEffect(() => {
         // 경로를 그릴 레이어 초기화
         if (!routeSourceRef.current) {
             routeSourceRef.current = new VectorSource();
             routeLayerRef.current = new VectorLayer({
                 source: routeSourceRef.current,
+                zIndex: 30,
             });
         }
 
@@ -452,6 +479,7 @@ const MainMap = () => {
                 source: traceSourceRef.current,
                 imageRatio: 1,
                 renderBuffer: 4,
+                zIndex: 20,
             });
         }
 
@@ -464,7 +492,7 @@ const MainMap = () => {
         }
 
         const map = new OlMap({
-            target: mapRef.current,
+            target: mapElementRef.current,
             layers: [
                 new TileLayer({
                     source: new OSM(),
@@ -473,6 +501,10 @@ const MainMap = () => {
                     // }),
                 }),
                 new VectorLayer({
+                    zIndex: 1,
+                    style: new Style({
+                        stroke: new Stroke({ color: "rgba(71, 85, 105, 0.25)", width: 1 }),
+                    }),
                     source: new Vector({
                         format: new GeoJSON(),
                         url: function (extent) {
@@ -511,7 +543,9 @@ const MainMap = () => {
         keys.push(
             map.on("moveend", () => {
                 clearTimeout(restaurantSearchTimerRef.current);
+                if (selectedRestaurantRef.current) return;
                 restaurantSearchTimerRef.current = setTimeout(() => {
+                    if (selectedRestaurantRef.current) return;
                     searchRestaurantsInMap(map, dispatch, restaurantSearchParamsRef.current);
                 }, RESTAURANT_SEARCH_DEBOUNCE_MS);
             }),
@@ -535,9 +569,9 @@ const MainMap = () => {
             element: overlayElementRef.current,
             positioning: "bottom-center",
             stopEvent: true,
-            offset: [0, -30],
+            offset: [0, -44],
             // position: [],
-            autoPan: true,
+            autoPan: false,
         });
 
         map.addOverlay(overlay);
@@ -558,13 +592,27 @@ const MainMap = () => {
 
             if (feature?.get("routeInfo")) {
                 dispatch(selectRoute(feature.get("routeInfo")));
+                selectedRestaurantRef.current = null;
+                dispatch(selectRestaurant(null));
                 overlay.setPosition(undefined);
                 setOverlayVisibleInfo(null);
             } else if (feature?.get("storeInfo")) {
+                clearTimeout(restaurantSearchTimerRef.current);
+                selectedRestaurantRef.current = feature.get("storeInfo");
+                restaurantSelectedFromPinRef.current = feature.get("storeInfo");
+                const mapWidth = map.getSize()?.[0] ?? 0;
+                const vertical = e.pixel[1] < 230 ? "top" : "bottom";
+                const horizontal = e.pixel[0] < 160 ? "left" : e.pixel[0] > mapWidth - 160 ? "right" : "center";
+                overlay.setPositioning(`${vertical}-${horizontal}`);
+                overlay.setOffset([horizontal === "left" ? 8 : horizontal === "right" ? -8 : 0, vertical === "top" ? 12 : -44]);
                 const coordinates = feature.getGeometry().getCoordinates();
                 overlay.setPosition(coordinates);
                 setOverlayVisibleInfo(feature.get("storeInfo"));
+                dispatch(selectRestaurant(feature.get("storeInfo")));
             } else {
+                selectedRestaurantRef.current = null;
+                restaurantSelectedFromPinRef.current = null;
+                dispatch(selectRestaurant(null));
                 overlay.setPosition(undefined);
                 setOverlayVisibleInfo(null);
             }
@@ -608,7 +656,7 @@ const MainMap = () => {
             const routeStepFeatures = getRouteStepFeatures(routeResultState).map(createRouteStepFeature);
 
             routeItems.forEach((routeItem) => {
-                routeSource.addFeature(createLineFeature(new LineString(routeItem.lineCoordinates), "#60a5fa", 4, { routeInfo: routeItem.routeInfo }));
+                routeSource.addFeature(createLineFeature(new LineString(routeItem.lineCoordinates), "#1d4ed8", 5, { routeInfo: routeItem.routeInfo }, true));
             });
 
             if (routeStepFeatures.length > 0) {
@@ -645,7 +693,7 @@ const MainMap = () => {
         }
 
         if (finalRouteLine.length > 0) {
-            routeSource.addFeature(createLineFeature(new LineString(finalRouteLine), "#38bdf8", 4, { routeInfo: traceRouteInfo }));
+            routeSource.addFeature(createLineFeature(new LineString(finalRouteLine), "#1d4ed8", 5, { routeInfo: traceRouteInfo }, true));
         }
 
         const tracePointFeatures = [
@@ -749,8 +797,8 @@ const MainMap = () => {
         const markerStyle = new Style({
             image: new Icon({
                 src: `/map-pin-${type}.svg`,
-                scale: 1,
-                anchor: [0.5, 1],
+                scale: PIN_SCALE,
+                anchor: [0.5, 0.91],
             }),
         });
         marker.setStyle(markerStyle);
@@ -761,6 +809,7 @@ const MainMap = () => {
                 source: new VectorSource({
                     features: [marker],
                 }),
+                zIndex: 50,
             });
 
             map.addLayer(layer);
@@ -778,6 +827,13 @@ const MainMap = () => {
         const marker = newMarker(type);
         const keys = [];
 
+        markerPlacementCancelRef.current = () => {
+            keys.forEach((key) => unByKey(key));
+            markerLayerRef.current?.getSource().removeFeature(marker);
+            markerPlacementCancelRef.current = null;
+            setMarkerPlacementType(null);
+        };
+
         keys.push(
             map.on("pointermove", (e) => {
                 const coordinate = e.coordinate;
@@ -788,6 +844,7 @@ const MainMap = () => {
         keys.push(
             map.on("click", (e) => {
                 keys.forEach((key) => unByKey(key));
+                markerPlacementCancelRef.current = null;
                 const finalCoordinate = toLonLat(e.coordinate);
                 markingComplete(finalCoordinate);
             }),
@@ -795,17 +852,17 @@ const MainMap = () => {
     };
 
     const handleStartMarker = (isOverlayClick = false) => {
-        if (isMarkerCreating) return;
+        if (markerPlacementType) return;
 
         const markingComplete = (finalCoordinate) => {
             setStartMarker({ lat: finalCoordinate[1], lon: finalCoordinate[0] });
-            setMarkerCreating(false);
+            setMarkerPlacementType(null);
         };
 
         if (!isOverlayClick) {
             markerCreate(markingComplete, "blue");
 
-            setMarkerCreating(true);
+            setMarkerPlacementType("start");
         } else {
             // 오버레이에서 출발 클릭시 좌표에 출발 마커 표시 및 출발지 설정
             const coordinate = transform([overlayVisibleInfo.x, overlayVisibleInfo.y], "EPSG:5174", "EPSG:4326");
@@ -816,19 +873,19 @@ const MainMap = () => {
     };
 
     const handleEndMarker = (isOverlayClick = false) => {
-        if (isMarkerCreating) return;
+        if (markerPlacementType) return;
 
         const markingComplete = (finalCoordinate) => {
             const endCoordinate = { lat: finalCoordinate[1], lon: finalCoordinate[0] };
             setEndMarker(endCoordinate);
-            setMarkerCreating(false);
+            setMarkerPlacementType(null);
             dispatch(findRoute({ start: startMarker, end: endCoordinate }));
         };
 
         if (!isOverlayClick) {
             markerCreate(markingComplete, "red");
 
-            setMarkerCreating(true);
+            setMarkerPlacementType("end");
         } else {
             // 오버레이에서 도착 클릭시 좌표에 도착 마커 표시 및 도착지 설정
             const coordinate = transform([overlayVisibleInfo.x, overlayVisibleInfo.y], "EPSG:5174", "EPSG:4326");
@@ -864,12 +921,20 @@ const MainMap = () => {
             const coordinate = transform([x, y], "EPSG:5174", "EPSG:3857");
             if (!coordinate.every(Number.isFinite)) return [];
 
-            return [
-                new Feature({
+            const feature = new Feature({
                     geometry: new Point(coordinate),
                     storeInfo: store,
+                });
+            const isSelected = selectedRestaurant?.id != null && selectedRestaurant.id === store.id;
+            feature.setStyle(new Style({
+                image: new Icon({
+                    src: isSelected ? "/map-pin-selected.svg" : "/map-pin-green.svg",
+                    scale: PIN_SCALE,
+                    anchor: [0.5, isSelected ? 0.9 : 0.91],
                 }),
-            ];
+                zIndex: isSelected ? 1 : 0,
+            }));
+            return [feature];
         });
 
         if (storesSourceRef.current) {
@@ -877,14 +942,6 @@ const MainMap = () => {
         }
 
         if (features.length === 0) return;
-
-        const markerStyle = new Style({
-            image: new Icon({
-                src: `/map-pin-green.svg`,
-                scale: 1,
-                anchor: [0.5, 1],
-            }),
-        });
 
         if (storesSourceRef.current) {
             storesSourceRef.current.addFeatures(features);
@@ -895,12 +952,12 @@ const MainMap = () => {
 
             mapRef.current.addLayer(
                 new VectorLayer({
-                    style: markerStyle,
                     source: storesSourceRef.current,
+                    zIndex: 40,
                 }),
             );
         }
-    }, [foodStoresState]);
+    }, [foodStoresState, selectedRestaurant]);
 
     // 음식점 선택 시 맵 이동
     useEffect(() => {
@@ -908,21 +965,36 @@ const MainMap = () => {
 
         const map = mapRef.current;
         const coordinates = transform([selectedRestaurant.x, selectedRestaurant.y], "EPSG:5174", "EPSG:3857");
+        const selectedFromPin = restaurantSelectedFromPinRef.current === selectedRestaurant ||
+            (selectedRestaurant.id != null && restaurantSelectedFromPinRef.current?.id === selectedRestaurant.id);
+        restaurantSelectedFromPinRef.current = null;
 
-        map.getView().animate({
-            center: coordinates,
-            zoom: 16,
-            duration: 500,
-        });
+        if (!selectedFromPin) {
+            map.getView().animate({
+                center: coordinates,
+                zoom: 16,
+                duration: 500,
+            });
+        }
 
+        if (!selectedFromPin) {
+            overlayRef.current.setPositioning("bottom-center");
+            overlayRef.current.setOffset([0, -44]);
+        }
         overlayRef.current.setPosition(coordinates);
         queueMicrotask(() => setOverlayVisibleInfo(selectedRestaurant));
     }, [selectedRestaurant]);
 
     return (
         <div className="relative w-full h-screen">
-            <div ref={mapRef} className="w-full h-full" />
-            <ControlContainer zoomLevel={zoomLevel} onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} onStartMarker={handleStartMarker} onEndMarker={handleEndMarker} />
+            <div ref={mapElementRef} className="w-full h-full" />
+            <ControlContainer zoomLevel={zoomLevel} markerPlacementType={markerPlacementType} onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} onStartMarker={handleStartMarker} onEndMarker={handleEndMarker} />
+            {markerPlacementType && (
+                <div role="status" className="absolute left-1/2 top-16 z-10 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
+                    <span>지도에서 {markerPlacementType === "start" ? "출발지" : "도착지"}를 클릭하세요</span>
+                    <button type="button" onClick={() => markerPlacementCancelRef.current?.()} className="rounded px-1 text-slate-300 hover:bg-slate-700 hover:text-white" aria-label="핀 배치 취소">취소</button>
+                </div>
+            )}
             <ContextMenu
                 menuConfig={menuConfig}
                 onClick={handleContextItemClick}

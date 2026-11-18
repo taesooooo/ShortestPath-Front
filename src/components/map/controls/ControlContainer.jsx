@@ -2,12 +2,12 @@ import MarkerControl from "./MarkerControl";
 import Zoom from "./Zoom";
 
 const ControlContainer = (props) => {
-    const { zoomLevel, onZoomIn, onZoomOut, onStartMarker, onEndMarker } = props;
+    const { zoomLevel, markerPlacementType, onZoomIn, onZoomOut, onStartMarker, onEndMarker } = props;
 
     return (
-        <div className="z-10 flex justify-evenly absolute w-96 h-10 top-4 left-1/2 -translate-x-1/2 bg-white rounded-lg shadow-lg ">
+        <div className="absolute left-1/2 top-4 z-10 flex h-11 w-96 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center justify-evenly rounded-xl border border-slate-200 bg-white px-2 shadow-lg">
             <Zoom zoomLevel={zoomLevel} onZoomIn={onZoomIn} onZoomOut={onZoomOut} />
-            <MarkerControl onStartMarker={onStartMarker} onEndMarker={onEndMarker} />
+            <MarkerControl markerPlacementType={markerPlacementType} onStartMarker={onStartMarker} onEndMarker={onEndMarker} />
         </div>
     );
 };

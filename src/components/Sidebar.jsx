@@ -5,13 +5,14 @@ import SidebarHeader from "./sidebar/SidebarHeader";
 import SidebarSearchArea from "./sidebar/SidebarSearchArea";
 import RestaurantList from "./sidebar/RestaurantList";
 import Pagination from "./Pagination";
+import { RESTAURANT_PAGE_SIZE } from "../constants/restaurant";
 
 const Sidebar = ({ sidebarOpen, onClose }) => {
     const dispatch = useDispatch();
     const [keyword, setKeyword] = useState("");
     const [category, setCategory] = useState("");
 
-    const { pageInfo, restaurants, boundingBox } = useSelector((state) => state.restaurant);
+    const { pageInfo, restaurants, boundingBox, selectedRestaurant } = useSelector((state) => state.restaurant);
     const loading = useSelector((state) => {
         const restaurantState = state.restaurant;
         return restaurantState.loading[searchRestaurants.typePrefix] || restaurantState.loading[searchRestaurantsByCategory.typePrefix];
@@ -27,7 +28,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
             dispatch(
                 searchRestaurantsByCategory({
                     page: 1,
-                    size: 10,
+                    size: RESTAURANT_PAGE_SIZE,
                     category: category,
                 }),
             );
@@ -35,14 +36,13 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
             dispatch(
                 searchRestaurants({
                     page: 1,
-                    size: 10,
+                    size: RESTAURANT_PAGE_SIZE,
                     keyword,
                     category,
                     boundingBox,
                 }),
             );
         }
-        // dispatch(searchRestaurantsByKeyword({ page: 1, size: 10, keyword, category }));
     };
 
     const handleKeywordChange = (value) => {
@@ -60,9 +60,9 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
         dispatch(updateKeyword(""));
 
         if (boundingBox) {
-            dispatch(searchRestaurants({ page: 1, size: 10, keyword: "", category, boundingBox }));
+            dispatch(searchRestaurants({ page: 1, size: RESTAURANT_PAGE_SIZE, keyword: "", category, boundingBox }));
         } else {
-            dispatch(searchRestaurantsByCategory({ page: 1, size: 10, category }));
+            dispatch(searchRestaurantsByCategory({ page: 1, size: RESTAURANT_PAGE_SIZE, category }));
         }
     };
 
@@ -77,7 +77,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
             dispatch(
                 searchRestaurantsByCategory({
                     page: newPage,
-                    size: 10,
+                    size: RESTAURANT_PAGE_SIZE,
                     category,
                 }),
             );
@@ -85,7 +85,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
             dispatch(
                 searchRestaurants({
                     page: newPage,
-                    size: 10,
+                    size: RESTAURANT_PAGE_SIZE,
                     keyword,
                     category,
                     boundingBox,
@@ -109,7 +109,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
                     </div>
                 )}
 
-                <RestaurantList restaurants={restaurants} keyword={keyword} loading={loading} onRestaurantClick={handleRestaurantClick} />
+                <RestaurantList restaurants={restaurants} selectedRestaurant={selectedRestaurant} keyword={keyword} loading={loading} onRestaurantClick={handleRestaurantClick} />
                 {restaurants.length > 0 && <Pagination currentPage={pageInfo.currentPage} totalPages={pageInfo.totalPages} onPageChange={handlePageChange} />}
             </div>
         </div>

@@ -1,12 +1,12 @@
 import { LuMapPin, LuPhone } from "react-icons/lu";
 
-const RestaurantList = ({ restaurants, keyword, loading, onRestaurantClick }) => {
+const RestaurantList = ({ restaurants, selectedRestaurant, keyword, loading, onRestaurantClick }) => {
     return (
         <div className="flex-1 overflow-y-auto">
             {!loading && restaurants.length > 0 ? (
                 <div className="divide-y divide-gray-200">
                     {restaurants.map((restaurant) => (
-                        <div key={restaurant.id} className="p-4 hover:bg-gray-50 cursor-pointer transition-colors" onClick={() => onRestaurantClick(restaurant)}>
+                        <div key={restaurant.id} className={`cursor-pointer border-l-4 p-4 transition-colors ${selectedRestaurant?.id != null && selectedRestaurant.id === restaurant.id ? "border-amber-500 bg-amber-50" : "border-transparent hover:bg-gray-50"}`} onClick={() => onRestaurantClick(restaurant)}>
                             <div className="flex justify-between items-start mb-2">
                                 <h3 className="font-semibold text-gray-800 text-sm">{restaurant.bplcNm}</h3>
                                 <div className="flex items-center gap-1.5">

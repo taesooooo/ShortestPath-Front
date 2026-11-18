@@ -1,17 +1,17 @@
 import { LuMapPin } from "react-icons/lu";
 
-const MarkerControl = ({ onStartMarker, onEndMarker }) => {
+const MarkerControl = ({ markerPlacementType, onStartMarker, onEndMarker }) => {
     return (
-        <div className="flex flex-row items-center justify-center gap-4">
-            <div className="flex items-center gap-1 px-2 py-1 text-blue-400 hover:rounded-lg hover:bg-gray-300" onClick={(e) => onStartMarker(false)}>
-                <LuMapPin className="w-6 h-6 block" />
+        <div className="flex items-center justify-center gap-1 border-l border-slate-200 pl-2">
+            <button type="button" disabled={Boolean(markerPlacementType)} onClick={() => onStartMarker(false)} className={`flex items-center gap-1 rounded-lg px-2 py-1 font-medium transition-colors disabled:cursor-default ${markerPlacementType === "start" ? "bg-blue-100 text-blue-800" : "text-blue-700 hover:bg-blue-50"}`}>
+                <LuMapPin className="block h-5 w-5" />
                 <span className="leading-none">출발</span>
-            </div>
+            </button>
 
-            <div className="flex items-center gap-1 px-2 py-1 text-red-400 hover:rounded-lg hover:bg-gray-300" onClick={(e) => onEndMarker(false)}>
-                <LuMapPin className="w-6 h-6 block" />
+            <button type="button" disabled={Boolean(markerPlacementType)} onClick={() => onEndMarker(false)} className={`flex items-center gap-1 rounded-lg px-2 py-1 font-medium transition-colors disabled:cursor-default ${markerPlacementType === "end" ? "bg-red-100 text-red-800" : "text-red-700 hover:bg-red-50"}`}>
+                <LuMapPin className="block h-5 w-5" />
                 <span className="leading-none">도착</span>
-            </div>
+            </button>
         </div>
     );
 };

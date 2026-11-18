@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import * as restaurantAPI from "../api/restaurantSearchAPI";
+import { RESTAURANT_PAGE_SIZE } from "../constants/restaurant";
 
 export const searchRestaurants = createAsyncThunk(
     "restaurant/searchRestaurants",
@@ -38,7 +39,7 @@ const restaurantSearchSlice = createSlice({
             totalElements: 0,
             totalPages: 0,
             currentPage: 1,
-            pageSize: 10
+            pageSize: RESTAURANT_PAGE_SIZE
         },
         restaurants: [],
         selectedRestaurant: null,
