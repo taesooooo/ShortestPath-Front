@@ -1,11 +1,11 @@
 import proj4 from "proj4";
 import { register } from "ol/proj/proj4";
 import { Feature, Map as OlMap, Overlay, View } from "ol";
-import { OSM, Vector } from "ol/source";
+import { Vector } from "ol/source";
 
 import "ol/ol.css";
 import { useEffect, useRef, useState } from "react";
-import TileLayer from "ol/layer/Tile";
+import Attribution from "ol/control/Attribution";
 import ControlContainer from "./map/controls/ControlContainer";
 import ContextMenu from "./map/contextmenu/ContextMenu";
 import { fromLonLat, toLonLat, transform, transformExtent } from "ol/proj";
@@ -26,6 +26,7 @@ import { searchRestaurants, selectRestaurant, updateBoundingBox } from "../store
 import FoodOverlay from "./map/FoodOverlay";
 import RouteLoadingOverlay from "./map/RouteLoadingOverlay";
 import { RESTAURANT_PAGE_SIZE } from "../constants/restaurant";
+import { createOsmPositrinoLayer } from "../map/osmPositrino";
 
 const SEOUL_CENTER = [126.978, 37.5665];
 const INITIAL_MAP_ZOOM = 16;
@@ -491,15 +492,11 @@ const MainMap = () => {
             });
         }
 
+        const baseLayer = createOsmPositrinoLayer();
         const map = new OlMap({
             target: mapElementRef.current,
             layers: [
-                new TileLayer({
-                    source: new OSM(),
-                    // source: new XYZ({
-                    //     url: "http://localhost:8081/geoserver/gwc/service/tms/1.0.0/shotest:zoom@EPSG:900913@png/{z}/{x}/{-y}.png",
-                    // }),
-                }),
+                baseLayer,
                 new VectorLayer({
                     zIndex: 1,
                     style: new Style({
@@ -529,7 +526,7 @@ const MainMap = () => {
                 center: fromLonLat(SEOUL_CENTER),
                 zoom: INITIAL_MAP_ZOOM,
             }),
-            controls: [],
+            controls: [new Attribution({ collapsible: false })],
         });
 
         const updateZoomLevel = () => {
@@ -586,7 +583,7 @@ const MainMap = () => {
                 },
                 {
                     hitTolerance: 3,
-                    layerFilter: (layer) => layer !== traceLayerRef.current,
+                    layerFilter: (layer) => layer !== traceLayerRef.current && layer !== baseLayer,
                 },
             );
 

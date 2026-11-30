@@ -94,3 +94,9 @@ OpenLayers의 지도, 레이어, 오버레이는 명령형 객체이고 React는
 | Vite          | 빠른 개발 서버와 프로덕션 번들 생성                                 |
 
 프론트엔드와 연결되는 경로 탐색 API, 음식점 API가 별도로 필요합니다.
+
+## 배경 지도
+
+배경 지도는 OpenStreetMap Foundation의 Shortbread 벡터 타일을 OpenLayers로 표시합니다. 지도 스타일은 [VersaTiles Positrino](https://github.com/versatiles-org/versatiles-style)의 밝은 테마이며, 스타일 정의는 `src/map/positrino.json`에 포함되어 있습니다. 기본 타일 주소는 `https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt`이고, 배포 환경에서 `VITE_OSM_VECTOR_TILE_URL`로 바꿀 수 있습니다. 스타일 파일은 `npm run map:style`로 다시 생성할 수 있습니다.
+
+지도 오른쪽 아래의 `© OpenStreetMap contributors` 링크는 OSM 저작권 및 ODbL 안내 페이지로 연결됩니다. OSMF 타일 서비스는 [벡터 타일 이용 정책](https://operations.osmfoundation.org/policies/vector/)에 따라 사용해야 합니다.
