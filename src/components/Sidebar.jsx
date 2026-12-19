@@ -20,6 +20,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
 
     const handleRestaurantClick = (restaurant) => {
         dispatch(selectRestaurant(restaurant));
+        if (window.matchMedia("(max-width: 767px)").matches) onClose();
     };
 
     const handleSearch = () => {
@@ -46,7 +47,6 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
     };
 
     const handleKeywordChange = (value) => {
-        console.log(value);
         setKeyword(value);
 
         dispatch(updateKeyword(value));
@@ -95,8 +95,8 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
     };
 
     return (
-        <div className={`absolute left-0 z-20 transition-all duration-300 ease-in-out overflow-hidden ${sidebarOpen ? "w-80 h-full" : "w-0"}`}>
-            <div className="relative w-80 bg-white border-r border-gray-200 flex flex-col h-full">
+        <aside className={`map-panel map-panel--search ${sidebarOpen ? "is-open" : ""}`} aria-label="음식점 찾기" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
+            <div className="flex min-h-0 h-full flex-col bg-white">
                 <SidebarHeader onClose={onClose} />
 
                 <SidebarSearchArea keyword={keyword} onkeywordChange={handleKeywordChange} onSearch={handleSearch} onKeyPress={handleKeyPress} onCategoryChange={handleCategoryChange} loading={loading} />
@@ -112,7 +112,7 @@ const Sidebar = ({ sidebarOpen, onClose }) => {
                 <RestaurantList restaurants={restaurants} selectedRestaurant={selectedRestaurant} keyword={keyword} loading={loading} onRestaurantClick={handleRestaurantClick} />
                 {restaurants.length > 0 && <Pagination currentPage={pageInfo.currentPage} totalPages={pageInfo.totalPages} onPageChange={handlePageChange} />}
             </div>
-        </div>
+        </aside>
     );
 };
 

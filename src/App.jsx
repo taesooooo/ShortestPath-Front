@@ -1,27 +1,36 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import MainMap from "./components/MainMap";
 import RouteSidebar from "./components/RouteSidebar";
 import Sidebar from "./components/Sidebar";
-import { LuArrowRightFromLine } from "react-icons/lu";
+import { LuPanelLeftOpen } from "react-icons/lu";
 
 function App() {
-    const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [sidebarOpen, setSidebarOpen] = useState(() => !window.matchMedia("(max-width: 767px)").matches);
+    const [routeOpen, setRouteOpen] = useState(false);
+
+    const handleSearchOpen = () => {
+        if (window.matchMedia("(max-width: 767px)").matches) setRouteOpen(false);
+        setSidebarOpen(true);
+    };
+
+    const handleRouteOpen = useCallback(() => {
+        if (window.matchMedia("(max-width: 767px)").matches) setSidebarOpen(false);
+        setRouteOpen(true);
+    }, []);
 
     return (
-        <>
-            <Sidebar sidebarOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-            <RouteSidebar />
-
-            <div className="z-10 absolute left-0 top-1/2 transform -translate-y-1/2">
-                {!sidebarOpen && (
-                    <button onClick={() => setSidebarOpen(true)} className=" bg-blue-500 hover:bg-blue-600 text-white rounded-r-lg p-2 z-10 transition-all duration-300" title="사이드바 열기">
-                        <LuArrowRightFromLine size={26} />
-                    </button>
-                )}
-            </div>
-
+        <main className="map-shell">
             <MainMap />
-        </>
+            <Sidebar sidebarOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+            <RouteSidebar isOpen={routeOpen} onOpen={handleRouteOpen} onClose={() => setRouteOpen(false)} />
+
+            {!sidebarOpen && (
+                <button type="button" onClick={handleSearchOpen} className="map-panel-toggle map-panel-toggle--search" aria-label="음식점 찾기 열기" title="음식점 찾기 열기">
+                    <LuPanelLeftOpen size={22} />
+                    <span className="hidden md:inline">음식점 찾기</span>
+                </button>
+            )}
+        </main>
     );
 }
 

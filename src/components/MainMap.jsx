@@ -983,11 +983,11 @@ const MainMap = () => {
     }, [selectedRestaurant]);
 
     return (
-        <div className="relative w-full h-screen">
+        <div className="relative h-full w-full">
             <div ref={mapElementRef} className="w-full h-full" />
             <ControlContainer zoomLevel={zoomLevel} markerPlacementType={markerPlacementType} onZoomIn={handleZoomIn} onZoomOut={handleZoomOut} onStartMarker={handleStartMarker} onEndMarker={handleEndMarker} />
             {markerPlacementType && (
-                <div role="status" className="absolute left-1/2 top-16 z-10 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
+                <div role="status" className="map-placement-hint absolute left-1/2 top-16 z-10 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
                     <span>지도에서 {markerPlacementType === "start" ? "출발지" : "도착지"}를 클릭하세요</span>
                     <button type="button" onClick={() => markerPlacementCancelRef.current?.()} className="rounded px-1 text-slate-300 hover:bg-slate-700 hover:text-white" aria-label="핀 배치 취소">취소</button>
                 </div>

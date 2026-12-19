@@ -19,7 +19,7 @@ const FoodOverlay = forwardRef((props, ref) => {
     const homepageUrl = getHomepageUrl(visibleInfo?.hpg);
 
     return (
-        <div ref={ref} className={`flex flex-col bg-white rounded-lg p-3 shadow-lg ${visibleInfo ? "block" : "hidden"}`}>
+        <div ref={ref} className={`flex max-w-[calc(100vw-24px)] flex-col rounded-lg bg-white p-3 shadow-lg ${visibleInfo ? "block" : "hidden"}`}>
             <div className="flex items-start justify-between gap-3 border-b border-gray-200 pb-2">
                 <div>
                     <h3 className="text-base font-semibold text-gray-900">{visibleInfo?.bplcNm}</h3>
@@ -31,7 +31,7 @@ const FoodOverlay = forwardRef((props, ref) => {
                     </span>
                 )}
             </div>
-            <div className="flex w-72 flex-col gap-2 pt-2">
+            <div className="flex w-72 max-w-full flex-col gap-2 pt-2">
                 {visibleInfo?.roadNmAddr && (
                     <p className="flex items-start gap-1.5 text-xs leading-5 text-gray-700">
                         <LuMapPin className="mt-0.5 shrink-0" size={14} />
